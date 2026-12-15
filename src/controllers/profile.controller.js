@@ -2,7 +2,7 @@ import User from "../models/user.model.js";
 
 import { invalidateUserProfileCache } from "../services/cache.service.js";
 
-import { generateEmailVerificationToken, hashToken } from "../utils/token.js";
+import { generateEmailVerificationToken } from "../utils/token.js";
 
 import { sendEmail } from "../config/mail.js";
 
@@ -29,6 +29,8 @@ export const updateUserProfile = async (req, res, next) => {
     let nameUpdated = false;
     let emailVerificationRequired = false;
     let emailVerificationToken = null;
+    let pendingEmailTokenHash = null;
+    let pendingEmailAddress = null;
 
     // 2. Update name if provided
     if (name !== undefined) {
@@ -72,9 +74,11 @@ export const updateUserProfile = async (req, res, next) => {
         } = generateEmailVerificationToken();
 
         emailVerificationToken = generatedToken;
+        pendingEmailTokenHash = hashedToken;
+        pendingEmailAddress = normalizedEmail;
 
-        user.pendingEmail = normalizedEmail;
-        user.pendingEmailVerificationTokenHash = hashedToken;
+        user.pendingEmail = pendingEmailAddress;
+        user.pendingEmailVerificationTokenHash = pendingEmailTokenHash;
         user.pendingEmailVerificationTokenExpires = expiresAt;
 
         emailVerificationRequired = true;
@@ -98,17 +102,16 @@ export const updateUserProfile = async (req, res, next) => {
 
     // 6. Send verification email for the new address
     if (emailVerificationRequired) {
-      // const verificationUrl = `${process.env.API_BASE_URL}/api/v1/auth/verify-pending-email/${req.body.emailVerificationToken}`;
-      const verificationUrl = `${process.env.API_BASE_URL}/api/v1/auth/verify-pending-email/${emailVerificationToken}`;
-
-      const emailTemplate = getVerificationEmailTemplate({
-        name: user.name,
-        verificationUrl,
-      });
-
       try {
+        const verificationUrl = `${process.env.API_BASE_URL}/api/v1/auth/verify-pending-email/${emailVerificationToken}`;
+
+        const emailTemplate = getVerificationEmailTemplate({
+          name: user.name,
+          verificationUrl,
+        });
+
         await sendEmail({
-          to: user.pendingEmail,
+          to: pendingEmailAddress,
           subject: emailTemplate.subject,
           text: emailTemplate.text,
           html: emailTemplate.html,
@@ -119,12 +122,37 @@ export const updateUserProfile = async (req, res, next) => {
           emailError.message,
         );
 
-        // Cancel the pending email change if delivery fails
-        user.pendingEmail = undefined;
-        user.pendingEmailVerificationTokenHash = undefined;
-        user.pendingEmailVerificationTokenExpires = undefined;
+        // Remove only this failed email-change request
+        try {
+          const cleanupResult = await User.updateOne(
+            {
+              _id: user._id,
+              pendingEmail: pendingEmailAddress,
+              pendingEmailVerificationTokenHash: pendingEmailTokenHash,
+            },
+            {
+              $unset: {
+                pendingEmail: "",
+                pendingEmailVerificationTokenHash: "",
+                pendingEmailVerificationTokenExpires: "",
+              },
+            },
+          );
 
-        await user.save();
+          console.log("CLEANUP RESULT:", {
+            acknowledged: cleanupResult.acknowledged,
+            matchedCount: cleanupResult.matchedCount,
+            modifiedCount: cleanupResult.modifiedCount,
+          });
+
+          if (cleanupResult.modifiedCount === 0) {
+            console.log(
+              "Pending email cleanup skipped: a newer request may exist.",
+            );
+          }
+        } catch (cleanupError) {
+          console.error("Pending email cleanup failed:", cleanupError.message);
+        }
 
         return res.status(503).json({
           success: false,
