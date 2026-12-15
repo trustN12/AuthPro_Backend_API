@@ -246,17 +246,39 @@ export const verifyPendingEmail = async (req, res, next) => {
     // 2. Hash the received token
     const hashedToken = hashToken(token);
 
-    // 3. Find the user with a valid pending email token
-    const user = await User.findOne({
-      pendingEmailVerificationTokenHash: hashedToken,
-      pendingEmailVerificationTokenExpires: {
-        $gt: new Date(),
+    // 3. Atomically verify the email and consume the token
+    const user = await User.findOneAndUpdate(
+      {
+        pendingEmailVerificationTokenHash: hashedToken,
+        pendingEmailVerificationTokenExpires: {
+          $gt: new Date(),
+        },
+        pendingEmail: {
+          $type: "string",
+        },
       },
-      pendingEmail: { $exists: true, $ne: null },
-    }).select(
-      "+pendingEmailVerificationTokenHash +pendingEmailVerificationTokenExpires",
+      [
+        {
+          $set: {
+            email: "$pendingEmail",
+            isEmailVerified: true,
+          },
+        },
+        {
+          $unset: [
+            "pendingEmail",
+            "pendingEmailVerificationTokenHash",
+            "pendingEmailVerificationTokenExpires",
+          ],
+        },
+      ],
+      {
+        new: true,
+        updatePipeline: true,
+      },
     );
 
+    // 4. Reject invalid, expired, or already-used tokens
     if (!user) {
       return res.status(400).json({
         success: false,
@@ -264,31 +286,7 @@ export const verifyPendingEmail = async (req, res, next) => {
       });
     }
 
-    // 4. Check whether another account already owns this email
-    const existingUser = await User.findOne({
-      email: user.pendingEmail,
-      _id: { $ne: user._id },
-    });
-
-    if (existingUser) {
-      return res.status(409).json({
-        success: false,
-        message: "This email address is already registered.",
-      });
-    }
-
-    // 5. Save the new email address
-    user.email = user.pendingEmail;
-    user.isEmailVerified = true;
-
-    // 6. Clear pending email and verification token
-    user.pendingEmail = undefined;
-    user.pendingEmailVerificationTokenHash = undefined;
-    user.pendingEmailVerificationTokenExpires = undefined;
-
-    await user.save();
-
-    // Revoke all active sessions after email change
+    // 5. Revoke all active sessions
     await Session.updateMany(
       {
         user: user._id,
@@ -301,20 +299,20 @@ export const verifyPendingEmail = async (req, res, next) => {
       },
     );
 
-    // 7. Invalidate cached user profile
+    // 6. Invalidate cached user profile
     try {
       await invalidateUserProfileCache(user._id.toString());
     } catch (cacheError) {
       console.error("Profile cache invalidation failed:", cacheError.message);
     }
 
-    // 8. Send success response
+    // 7. Return success
     return res.status(200).json({
       success: true,
       message: "Your new email address has been verified successfully.",
     });
   } catch (error) {
-    // Handle a duplicate email caused by a concurrent registration/change
+    // Handle duplicate email conflicts
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
