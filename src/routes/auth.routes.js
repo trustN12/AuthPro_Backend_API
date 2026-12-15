@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -7,12 +6,14 @@ import {
   refreshAccessToken,
   logoutUser,
   getCurrentUser,
-  logoutAllDevices
+  logoutAllDevices,
 } from "../controllers/auth.controller.js";
 
 import {
   showVerificationPage,
   verifyEmail,
+  showPendingEmailVerificationPage,
+  verifyPendingEmail,
 } from "../controllers/email.controller.js";
 
 import { protect } from "../middlewares/auth.middleware.js";
@@ -33,7 +34,6 @@ const router = express.Router();
 
 // router.post("/login", loginLimiter, loginUser);
 
-
 router.post("/register", validateRegister, registerUser);
 
 router.post("/login", loginLimiter, validateLogin, loginUser);
@@ -46,17 +46,17 @@ router.get("/verify-email/:token", showVerificationPage);
 
 router.post("/verify-email/:token", verifyEmail);
 
+// Pending email change verification
+router.get("/verify-pending-email/:token", showPendingEmailVerificationPage);
+
+router.post("/verify-pending-email/:token", verifyPendingEmail);
+
 router.post("/logout-all", protect, logoutAllDevices);
 
 // Protected route
 router.get("/me", protect, getCurrentUser);
 
 export default router;
-
-
-
-
-
 
 /*
 

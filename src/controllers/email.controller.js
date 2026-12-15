@@ -1,22 +1,19 @@
-
 import User from "../models/user.model.js";
 import { hashToken } from "../utils/token.js";
 
 import { sendEmail } from "../config/mail.js";
 
-import {
-  generateEmailVerificationToken,
-} from "../utils/token.js";
+import { generateEmailVerificationToken } from "../utils/token.js";
 
-import {
-  getVerificationEmailTemplate,
-} from "../utils/emailTemplates.js";
+import { getVerificationEmailTemplate } from "../utils/emailTemplates.js";
+
+import { invalidateUserProfileCache } from "../services/cache.service.js";
 
 // Display the email verification confirmation page
 export const showVerificationPage = async (req, res) => {
   const { token } = req.params;
 
-  // Validate token format  
+  // Validate token format
   if (!/^[a-f0-9]{64}$/i.test(token)) {
     return res.status(400).send("Invalid verification link.");
   }
@@ -56,7 +53,6 @@ export const showVerificationPage = async (req, res) => {
   `);
 };
 
-
 // Verify the user's email address
 export const verifyEmail = async (req, res, next) => {
   try {
@@ -79,9 +75,7 @@ export const verifyEmail = async (req, res, next) => {
       emailVerificationTokenExpires: {
         $gt: new Date(),
       },
-    }).select(
-      "+emailVerificationTokenHash +emailVerificationTokenExpires"
-    );
+    }).select("+emailVerificationTokenHash +emailVerificationTokenExpires");
 
     // 4. Reject invalid or expired token
     if (!user) {
@@ -105,12 +99,10 @@ export const verifyEmail = async (req, res, next) => {
       success: true,
       message: "Your email has been verified successfully!",
     });
-
   } catch (error) {
     return next(error);
   }
 };
-
 
 // ======================================
 // RESEND EMAIL VERIFICATION
@@ -144,11 +136,8 @@ export const resendVerificationEmail = async (req, res, next) => {
     }
 
     // Generate a completely new verification token
-    const {
-      verificationToken,
-      hashedToken,
-      expiresAt,
-    } = generateEmailVerificationToken();
+    const { verificationToken, hashedToken, expiresAt } =
+      generateEmailVerificationToken();
 
     // Replace the previous token
     user.emailVerificationTokenHash = hashedToken;
@@ -157,8 +146,7 @@ export const resendVerificationEmail = async (req, res, next) => {
     await user.save();
 
     // Build the new verification URL
-    const verificationUrl =
-      `${process.env.API_BASE_URL}/api/v1/auth/verify-email/${verificationToken}`;
+    const verificationUrl = `${process.env.API_BASE_URL}/api/v1/auth/verify-email/${verificationToken}`;
 
     // Prepare email
     const emailTemplate = getVerificationEmailTemplate({
@@ -175,10 +163,7 @@ export const resendVerificationEmail = async (req, res, next) => {
         html: emailTemplate.html,
       });
     } catch (emailError) {
-      console.error(
-        "Resend verification email failed:",
-        emailError.message
-      );
+      console.error("Resend verification email failed:", emailError.message);
 
       return res.status(503).json({
         success: false,
@@ -191,11 +176,145 @@ export const resendVerificationEmail = async (req, res, next) => {
       message:
         "If an unverified account exists with this email, a new verification email will be sent.",
     });
-
   } catch (error) {
     return next(error);
   }
 };
 
 
+
+// ======================================
+// SHOW PENDING EMAIL VERIFICATION PAGE
+// ======================================
+
+export const showPendingEmailVerificationPage = async (req, res) => {
+  const { token } = req.params;
+
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    return res.status(400).send("Invalid email verification link.");
+  }
+
+  return res.status(200).type("html").send(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Verify New AuthPro Email</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+      </head>
+
+      <body style="font-family: Arial; text-align: center; padding: 50px;">
+        <h2>Verify your new email address</h2>
+
+        <p>Click below to confirm your new email address.</p>
+
+        <form method="POST">
+          <button
+            type="submit"
+            style="
+              padding: 12px 24px;
+              background: #2563eb;
+              color: white;
+              border: none;
+              border-radius: 6px;
+              cursor: pointer;
+            "
+          >
+            Confirm New Email
+          </button>
+        </form>
+      </body>
+    </html>
+  `);
+};
+
+
+// ======================================
+// VERIFY PENDING EMAIL ADDRESS
+// ======================================
+
+export const verifyPendingEmail = async (req, res, next) => {
+  try {
+    const { token } = req.params;
+
+    // 1. Validate token format
+    if (!/^[a-f0-9]{64}$/i.test(token)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired verification link.",
+      });
+    }
+
+    // 2. Hash the received token
+    const hashedToken = hashToken(token);
+
+    // 3. Find the user with a valid pending email token
+    const user = await User.findOne({
+      pendingEmailVerificationTokenHash: hashedToken,
+      pendingEmailVerificationTokenExpires: {
+        $gt: new Date(),
+      },
+      pendingEmail: { $exists: true, $ne: null },
+    }).select(
+      "+pendingEmailVerificationTokenHash +pendingEmailVerificationTokenExpires"
+    );
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired verification link.",
+      });
+    }
+
+    // 4. Check whether another account already owns this email
+    const existingUser = await User.findOne({
+      email: user.pendingEmail,
+      _id: { $ne: user._id },
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "This email address is already registered.",
+      });
+    }
+
+    // 5. Save the new email address
+    user.email = user.pendingEmail;
+    user.isEmailVerified = true;
+
+    // 6. Clear pending email and verification token
+    user.pendingEmail = undefined;
+    user.pendingEmailVerificationTokenHash = undefined;
+    user.pendingEmailVerificationTokenExpires = undefined;
+
+    await user.save();
+
+    // 7. Invalidate cached user profile
+    try {
+      await invalidateUserProfileCache(user._id.toString());
+    } catch (cacheError) {
+      console.error(
+        "Profile cache invalidation failed:",
+        cacheError.message
+      );
+    }
+
+    // 8. Send success response
+    return res.status(200).json({
+      success: true,
+      message: "Your new email address has been verified successfully.",
+    });
+
+  } catch (error) {
+    // Handle a duplicate email caused by a concurrent registration/change
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "This email address is already registered.",
+      });
+    }
+
+    return next(error);
+  }
+};
 
