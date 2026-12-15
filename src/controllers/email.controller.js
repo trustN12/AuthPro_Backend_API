@@ -9,6 +9,8 @@ import { getVerificationEmailTemplate } from "../utils/emailTemplates.js";
 
 import { invalidateUserProfileCache } from "../services/cache.service.js";
 
+import Session from "../models/session.model.js";
+
 // Display the email verification confirmation page
 export const showVerificationPage = async (req, res) => {
   const { token } = req.params;
@@ -181,8 +183,6 @@ export const resendVerificationEmail = async (req, res, next) => {
   }
 };
 
-
-
 // ======================================
 // SHOW PENDING EMAIL VERIFICATION PAGE
 // ======================================
@@ -227,7 +227,6 @@ export const showPendingEmailVerificationPage = async (req, res) => {
   `);
 };
 
-
 // ======================================
 // VERIFY PENDING EMAIL ADDRESS
 // ======================================
@@ -255,7 +254,7 @@ export const verifyPendingEmail = async (req, res, next) => {
       },
       pendingEmail: { $exists: true, $ne: null },
     }).select(
-      "+pendingEmailVerificationTokenHash +pendingEmailVerificationTokenExpires"
+      "+pendingEmailVerificationTokenHash +pendingEmailVerificationTokenExpires",
     );
 
     if (!user) {
@@ -289,14 +288,24 @@ export const verifyPendingEmail = async (req, res, next) => {
 
     await user.save();
 
+    // Revoke all active sessions after email change
+    await Session.updateMany(
+      {
+        user: user._id,
+        revokedAt: null,
+      },
+      {
+        $set: {
+          revokedAt: new Date(),
+        },
+      },
+    );
+
     // 7. Invalidate cached user profile
     try {
       await invalidateUserProfileCache(user._id.toString());
     } catch (cacheError) {
-      console.error(
-        "Profile cache invalidation failed:",
-        cacheError.message
-      );
+      console.error("Profile cache invalidation failed:", cacheError.message);
     }
 
     // 8. Send success response
@@ -304,7 +313,6 @@ export const verifyPendingEmail = async (req, res, next) => {
       success: true,
       message: "Your new email address has been verified successfully.",
     });
-
   } catch (error) {
     // Handle a duplicate email caused by a concurrent registration/change
     if (error.code === 11000) {
@@ -317,4 +325,3 @@ export const verifyPendingEmail = async (req, res, next) => {
     return next(error);
   }
 };
-
