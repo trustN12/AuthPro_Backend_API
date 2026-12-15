@@ -30,8 +30,8 @@ redis.on("close", () => {
 // Connect Redis
 export const connectRedis = async () => {
   try {
-    await redis.connect();
-
+    // PING automatically connects Redis if it is not connected.
+    // It also works if Redis is already connecting or connected.
     const response = await redis.ping();
 
     if (response !== "PONG") {

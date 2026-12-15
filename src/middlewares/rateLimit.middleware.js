@@ -14,13 +14,35 @@
 // });
 
 
-import rateLimit from "express-rate-limit";
 
+
+
+
+
+
+// ! ----------------
+
+
+
+import rateLimit from "express-rate-limit";
+import { RedisStore } from "rate-limit-redis";
+import { redis } from "../config/redis.js";
+
+// Create a separate Redis store for each limiter
+const createRedisStore = (prefix) => {
+  return new RedisStore({
+    sendCommand: (...args) => redis.call(...args),
+    prefix,
+  });
+};
+
+// Email verification protection
 export const resendVerificationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 3,
   standardHeaders: true,
   legacyHeaders: false,
+  store: createRedisStore("authpro:rl:resend-verification:"),
   message: {
     success: false,
     message:
@@ -34,6 +56,7 @@ export const loginLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  store: createRedisStore("authpro:rl:login:"),
   message: {
     success: false,
     message: "Too many login attempts. Please try again later.",
@@ -46,6 +69,7 @@ export const forgotPasswordLimiter = rateLimit({
   limit: 3,
   standardHeaders: true,
   legacyHeaders: false,
+  store: createRedisStore("authpro:rl:forgot-password:"),
   message: {
     success: false,
     message: "Too many password recovery requests. Try again later.",
@@ -58,8 +82,10 @@ export const resetPasswordLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  store: createRedisStore("authpro:rl:reset-password:"),
   message: {
     success: false,
     message: "Too many reset attempts. Please try again later.",
   },
 });
+
