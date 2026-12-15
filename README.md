@@ -1080,3 +1080,21 @@ REDIS_URL: z
 For example, place it after MONGODB_URI.
 
 This means Zod will validate the Redis URL when AuthPro starts.
+
+
+
+-----
+
+Phase 1 — Complete all 4 security tasks
+- [ ] Task 1: Add a unique partial index for pendingEmail.
+- [ ] Task 2: Revoke active sessions after successful email changes.
+- [ ] Task 3: Improve email delivery failure handling.
+- [ ] Task 4: Make email verification atomic and handle race conditions.
+Phase 2 — Complete the remaining Redis implementation
+After all four security tasks are completed, we'll continue with:
+- [ ] Redis-backed rate limiting.
+- [ ] Graceful Redis connection and disconnection.
+- [ ] Redis cache invalidation improvements.
+- [ ] Cache error handling and fallback.
+- [ ] Session/cache integration where appropriate.
+- [ ] Redis testing and verification.

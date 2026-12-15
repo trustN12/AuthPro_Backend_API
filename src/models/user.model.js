@@ -115,6 +115,19 @@ const userSchema = new mongoose.Schema(
   },
 );
 
+
+//todo: Ensure pending email addresses are unique
+userSchema.index(
+  { pendingEmail: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      pendingEmail: { $type: "string" },
+    },
+    name: "uniq_pending_email",
+  }
+);
+
 //todo: Create the User Model
 const User = mongoose.model("User", userSchema);
 
