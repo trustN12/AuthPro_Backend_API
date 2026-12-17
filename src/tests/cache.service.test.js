@@ -13,6 +13,10 @@ const testCacheService = async () => {
   const cacheKey = "authpro:test:cache-service";
 
   try {
+
+     // Establish Redis connection
+    await redis.ping();
+
     // 1. Store data
     const stored = await setCache(
       cacheKey,

@@ -11,6 +11,9 @@ const testCacheInvalidation = async () => {
   const cacheKey = cacheKeys.userProfile(userId);
 
   try {
+
+    await redis.ping();
+
     // 1. Store an old user profile
     await setCache(
       cacheKey,

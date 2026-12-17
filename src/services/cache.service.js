@@ -2,8 +2,18 @@
 import { redis } from "../config/redis.js";
 import { cacheKeys } from "../utils/cacheKeys.js";
 
+// Check whether Redis is ready
+const isRedisReady = () => {
+  return redis.status === "ready";
+};
+
 // Store data in Redis
 export const setCache = async (key, value, ttl = 300) => {
+  if (!isRedisReady()) {
+    console.warn("Cache write skipped: Redis unavailable.");
+    return false;
+  }
+
   try {
     if (!Number.isInteger(ttl) || ttl <= 0) {
       throw new Error("Cache TTL must be a positive integer.");
@@ -26,6 +36,11 @@ export const setCache = async (key, value, ttl = 300) => {
 
 // Retrieve data from Redis
 export const getCache = async (key) => {
+  if (!isRedisReady()) {
+    console.warn("Cache read skipped: Redis unavailable.");
+    return null;
+  }
+
   let cachedValue;
 
   try {
@@ -44,7 +59,6 @@ export const getCache = async (key) => {
   } catch (error) {
     console.error("Invalid cached JSON detected:", error.message);
 
-    // Remove corrupted cache entry
     try {
       await redis.del(key);
       console.log("Corrupted cache entry removed:", key);
@@ -76,6 +90,11 @@ export const getCacheTTL = async (key) => {
 
 // Invalidate a user's profile cache
 export const invalidateUserProfileCache = async (userId) => {
+  if (!isRedisReady()) {
+    console.warn("Cache invalidation skipped: Redis unavailable.");
+    return false;
+  }
+
   try {
     const cacheKey = cacheKeys.userProfile(userId);
 
@@ -85,10 +104,15 @@ export const invalidateUserProfileCache = async (userId) => {
 
     return true;
   } catch (error) {
-    console.error("User profile cache invalidation failed:", error.message);
+    console.error(
+      "User profile cache invalidation failed:",
+      error.message
+    );
+
     return false;
   }
 };
+
 
 
 
