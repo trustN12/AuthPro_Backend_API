@@ -4,10 +4,8 @@ import {
   getCache,
   deleteCache,
   cacheExists,
-  getCacheTTL
+  getCacheTTL,
 } from "../services/cache.service.js";
-
-import { cacheKeys } from "../utils/cacheKeys.js";
 
 import { redis } from "../config/redis.js";
 
@@ -15,8 +13,8 @@ const testCacheService = async () => {
   const cacheKey = "authpro:test:cache-service";
 
   try {
-    // 1. Store an object
-    await setCache(
+    // 1. Store data
+    const stored = await setCache(
       cacheKey,
       {
         name: "AuthPro",
@@ -26,31 +24,24 @@ const testCacheService = async () => {
       120
     );
 
-    console.log("SET:", "Cache stored successfully");
+    console.log("SET:", stored);
 
-    // 2. Retrieve the object
+    // 2. Retrieve data
     const cachedData = await getCache(cacheKey);
-
     console.log("GET:", cachedData);
 
-    // 3. Check whether the key exists
+    // 3. Check existence
     const exists = await cacheExists(cacheKey);
-
     console.log("EXISTS:", exists);
 
-    // 4. Check remaining expiration time
+    // 4. Check TTL
     const ttl = await getCacheTTL(cacheKey);
-
     console.log("TTL:", ttl, "seconds");
 
-    // 5. Delete the cache
+    // 5. Delete data
     await deleteCache(cacheKey);
 
-    console.log("DELETE:", "Cache deleted successfully");
-
-    // 6. Confirm deletion
     const deletedData = await getCache(cacheKey);
-
     console.log("AFTER DELETE:", deletedData);
   } catch (error) {
     console.error("Cache service test failed:", error.message);
@@ -58,11 +49,6 @@ const testCacheService = async () => {
   } finally {
     await redis.quit();
   }
-};
-
-export const invalidateUserProfileCache = async (userId) => {
-  const cacheKey = cacheKeys.userProfile(userId);
-  return redis.del(cacheKey);
 };
 
 testCacheService();

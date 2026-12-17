@@ -2,49 +2,94 @@
 import { redis } from "../config/redis.js";
 import { cacheKeys } from "../utils/cacheKeys.js";
 
+// Store data in Redis
 export const setCache = async (key, value, ttl = 300) => {
-  const serializedValue = JSON.stringify(value);
+  try {
+    if (!Number.isInteger(ttl) || ttl <= 0) {
+      throw new Error("Cache TTL must be a positive integer.");
+    }
 
-  await redis.set(key, serializedValue, "EX", ttl);
+    const serializedValue = JSON.stringify(value);
 
-  return true;
+    if (serializedValue === undefined) {
+      throw new Error("Cache value cannot be serialized.");
+    }
+
+    await redis.set(key, serializedValue, "EX", ttl);
+
+    return true;
+  } catch (error) {
+    console.error("Redis cache write failed:", error.message);
+    return false;
+  }
 };
 
+// Retrieve data from Redis
 export const getCache = async (key) => {
-  const cachedValue = await redis.get(key);
+  let cachedValue;
+
+  try {
+    cachedValue = await redis.get(key);
+  } catch (error) {
+    console.error("Redis cache read failed:", error.message);
+    return null;
+  }
 
   if (cachedValue === null) {
     return null;
   }
 
-  return JSON.parse(cachedValue);
+  try {
+    return JSON.parse(cachedValue);
+  } catch (error) {
+    console.error("Invalid cached JSON detected:", error.message);
+
+    // Remove corrupted cache entry
+    try {
+      await redis.del(key);
+      console.log("Corrupted cache entry removed:", key);
+    } catch (deleteError) {
+      console.error(
+        "Failed to remove corrupted cache entry:",
+        deleteError.message
+      );
+    }
+
+    return null;
+  }
 };
 
+// Delete one cache entry
 export const deleteCache = async (key) => {
   return redis.del(key);
 };
 
+// Check whether a cache entry exists
 export const cacheExists = async (key) => {
   return (await redis.exists(key)) === 1;
 };
 
+// Get remaining cache lifetime
 export const getCacheTTL = async (key) => {
   return redis.ttl(key);
 };
 
-
-// export const invalidateUserProfileCache = async (userId) => {
-//   const cacheKey = `authpro:user:profile:${userId}`;
-
-//   return redis.del(cacheKey);
-// };
-
-
+// Invalidate a user's profile cache
 export const invalidateUserProfileCache = async (userId) => {
-  const cacheKey = cacheKeys.userProfile(userId);
+  try {
+    const cacheKey = cacheKeys.userProfile(userId);
 
-  return redis.del(cacheKey);
+    await redis.del(cacheKey);
+
+    console.log("User profile cache invalidated:", userId);
+
+    return true;
+  } catch (error) {
+    console.error("User profile cache invalidation failed:", error.message);
+    return false;
+  }
 };
+
 
 
 /*
