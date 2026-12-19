@@ -15,6 +15,9 @@ import passwordRoutes from "./routes/password.routes.js";
 
 import { sanitizeRequest } from "./middlewares/sanitize.middleware.js";
 
+
+import aiRoutes from "./routes/ai.routes.js";
+
 // import User from "./models/user.model.js";
 
 // dotenv.config();
@@ -145,6 +148,9 @@ app.use("/api/v1/password", passwordRoutes);
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+
+app.use("/api/v1/ai", aiRoutes);
 
 // Handle unknown routes
 app.use(notFound);

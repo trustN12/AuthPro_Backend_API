@@ -1121,3 +1121,156 @@ multer	                            Receive image files from API requests
 
 ## Image validation package
 - npm install file-type
+
+
+## AI INTEGRATION ##
+
+# Technology stack
+
+Technology	                               Purpose
+Ollama	                              Local AI runtime
+Qwen2.5 1.5B	                        Lightweight AI model
+Node.js	                              Backend integration
+Express.js	                          Protected AI REST API
+MongoDB	                              Account activity data
+JWT	                                  Authentication
+
+
+## What will our AI assistant do?
+- Analyze account session activity.
+- Explain potential account security risks.
+- Provide personalized security suggestions.
+- Suggest actions to protect the user's account.
+- Generate easy-to-understand security reports.
+The AI will provide suggestions only. It will not automatically modify accounts or receive passwords, tokens or password hashes.
+
+
+## How it works
+
+Authenticated user (Postman)
+
+↓
+
+Express REST API
+
+↓
+
+JWT authentication middleware
+
+↓
+
+MongoDB session activity
+
+↓
+
+Sanitized security information
+
+↓
+
+Ollama local AI model
+
+↓
+
+AI-generated security report
+
+
+
+# COMMANDS
+
+- RUNTIME: ollama --version 
+
+- AI MODEL: ollama pull qwen2.5:1.5b
+
+# VERIFY
+
+- ollama list
+
+# TEST
+
+- ollama run qwen2.5:1.5b
+
+-> PROMPT
+
+# EXIT
+
+/bye
+
+
+
+
+
+
+## Test Ollama REST API ##
+
+- Ollama runs locally on port 11434, while AuthPro runs on port 5001.
+
+
+
+
+1. Test Ollama connection
+
+- curl http://localhost:11434/api/tags
+
+
+2. Generate an AI response using REST API
+
+- curl http://localhost:11434/api/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen2.5:1.5b",
+    "prompt": "Give me 3 short account security tips.",
+    "stream": false
+  }'
+
+
+
+  3. Expected response
+
+  - {
+  "model": "qwen2.5:1.5b",
+  "response": "1. Use a strong password...",
+  "done": true
+}
+
+
+
+
+
+
+
+## Create AI service in Node.js ##
+
+1. Update .env
+
+# Ollama AI Configuration
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:1.5b
+
+
+
+2. Update environment validation
+
+src/config/env.js
+
+add these:
+
+OLLAMA_BASE_URL: z.string().url().default(
+  "http://127.0.0.1:11434"
+),
+
+OLLAMA_MODEL: z.string().min(1).default(
+  "qwen2.5:1.5b"
+),
+
+
+3. Create AI service
+
+
+
+
+## Our AI assistant will analyze:
+- Email verification status.
+- Account status.
+- Number of active sessions.
+- Number of other active sessions.
+- Account security recommendations.

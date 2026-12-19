@@ -89,3 +89,24 @@ export const resetPasswordLimiter = rateLimit({
   },
 });
 
+
+
+
+export const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  store: new RedisStore({
+    sendCommand: (...args) => redis.call(...args),
+    prefix: "authpro:rl:ai:",
+  }),
+
+  message: {
+    success: false,
+    message: "Too many AI requests. Please try again later.",
+  },
+});
+
