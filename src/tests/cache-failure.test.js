@@ -1,7 +1,7 @@
 
 import assert from "node:assert/strict";
 
-import { redis } from "../config/redis.js";
+import { redis, waitForCacheReady } from "../config/redis.js";
 
 import {
   getCache,
@@ -15,6 +15,7 @@ const testCacheFailure = async () => {
   try {
     // 1. Verify Redis is working
     const response = await redis.ping();
+await waitForCacheReady();
 
     assert.equal(response, "PONG");
 

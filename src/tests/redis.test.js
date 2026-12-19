@@ -1,8 +1,12 @@
 
-import { redis } from "../config/redis.js";
+import { redis, waitForCacheReady } from "../config/redis.js";
 
 const testRedis = async () => {
   try {
+
+     await redis.ping();
+    await waitForCacheReady();
+
     // 1. Store data
     await redis.set("authpro:test:name", "Nabarun");
 

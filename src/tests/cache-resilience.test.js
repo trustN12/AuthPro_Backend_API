@@ -1,12 +1,17 @@
 
 import assert from "node:assert/strict";
-import { redis } from "../config/redis.js";
+import { redis, waitForCacheReady } from "../config/redis.js";
 import { getCache, cacheExists } from "../services/cache.service.js";
 
 const testCacheResilience = async () => {
   const cacheKey = "authpro:test:corrupted-cache";
 
   try {
+
+     // 0. Connect Redis and wait for cache recovery
+    await redis.ping();
+    await waitForCacheReady();
+
     // 1. Store invalid JSON directly in Redis
     await redis.set(
       cacheKey,

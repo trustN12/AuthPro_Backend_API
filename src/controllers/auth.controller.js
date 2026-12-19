@@ -13,13 +13,11 @@ import { getVerificationEmailTemplate } from "../utils/emailTemplates.js";
 
 import { generateTokenPair, hashToken } from "../utils/token.js";
 
-
-import {
-  getCache,
-  setCache,
-} from "../services/cache.service.js";
+import { getCache, setCache } from "../services/cache.service.js";
 
 import { cacheKeys } from "../utils/cacheKeys.js";
+
+import { getCacheGeneration } from "../config/redis.js";
 
 // ======================================
 // REGISTER USER
@@ -167,10 +165,7 @@ export const loginUser = async (req, res, next) => {
       });
     }
 
-    const isPasswordCorrect = await bcrypt.compare(
-      password,
-      user.password
-    );
+    const isPasswordCorrect = await bcrypt.compare(password, user.password);
 
     if (!isPasswordCorrect) {
       return res.status(401).json({
@@ -194,10 +189,7 @@ export const loginUser = async (req, res, next) => {
     });
 
     // Include this session ID inside both JWTs.
-    const { accessToken, refreshToken } = generateTokenPair(
-      user,
-      session._id
-    );
+    const { accessToken, refreshToken } = generateTokenPair(user, session._id);
 
     // Store only the hashed refresh token in MongoDB.
     session.refreshTokenHash = hashToken(refreshToken);
@@ -258,10 +250,7 @@ export const refreshAccessToken = async (req, res, next) => {
     }
 
     // Verify the refresh token.
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.REFRESH_TOKEN_SECRET
-    );
+    const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
 
     // New session-based tokens must contain both user ID and session ID.
     if (!decoded.sub || !decoded.sid) {
@@ -277,11 +266,7 @@ export const refreshAccessToken = async (req, res, next) => {
       user: decoded.sub,
     }).select("+refreshTokenHash");
 
-    if (
-      !session ||
-      session.revokedAt ||
-      session.expiresAt <= new Date()
-    ) {
+    if (!session || session.revokedAt || session.expiresAt <= new Date()) {
       return res.status(401).json({
         success: false,
         message: "Session is expired or revoked. Please log in again.",
@@ -349,7 +334,6 @@ export const refreshAccessToken = async (req, res, next) => {
 // LOGOUT USER
 // ======================================
 
-
 export const logoutUser = async (req, res, next) => {
   try {
     const { refreshToken } = req.body;
@@ -361,10 +345,7 @@ export const logoutUser = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.REFRESH_TOKEN_SECRET
-    );
+    const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
 
     if (!decoded.sub || !decoded.sid) {
       return res.status(401).json({
@@ -378,11 +359,7 @@ export const logoutUser = async (req, res, next) => {
       user: decoded.sub,
     }).select("+refreshTokenHash");
 
-    if (
-      !session ||
-      session.revokedAt ||
-      session.expiresAt <= new Date()
-    ) {
+    if (!session || session.revokedAt || session.expiresAt <= new Date()) {
       return res.status(401).json({
         success: false,
         message: "Session is already expired or revoked.",
@@ -449,10 +426,10 @@ export const logoutUser = async (req, res, next) => {
 //   }
 // };
 
-
 export const getCurrentUser = async (req, res, next) => {
   try {
     const cacheKey = cacheKeys.userProfile(req.user.id);
+    const expectedGeneration = getCacheGeneration();
 
     // Step 1: Check Redis
     let cachedUser = null;
@@ -477,7 +454,7 @@ export const getCurrentUser = async (req, res, next) => {
 
     // Step 3: Fetch profile from MongoDB
     const user = await User.findById(req.user.id).select(
-      "name email role isEmailVerified"
+      "name email role isEmailVerified",
     );
 
     if (!user) {
@@ -498,7 +475,7 @@ export const getCurrentUser = async (req, res, next) => {
 
     // Step 5: Save profile in Redis for 5 minutes
     try {
-      await setCache(cacheKey, userProfile, 300);
+      await setCache(cacheKey, userProfile, 300, expectedGeneration);
     } catch (cacheError) {
       console.error("Redis cache write failed:", cacheError.message);
     }
@@ -508,13 +485,10 @@ export const getCurrentUser = async (req, res, next) => {
       success: true,
       user: userProfile,
     });
-
   } catch (error) {
     return next(error);
   }
 };
-
-
 
 //! LOGOUT FROM ALL DEVICES
 export const logoutAllDevices = async (req, res, next) => {
@@ -528,7 +502,7 @@ export const logoutAllDevices = async (req, res, next) => {
         $set: {
           revokedAt: new Date(),
         },
-      }
+      },
     );
 
     return res.status(200).json({
@@ -542,8 +516,6 @@ export const logoutAllDevices = async (req, res, next) => {
     return next(error);
   }
 };
-
-
 
 //! Refresh-token rotation !//
 

@@ -1,4 +1,4 @@
-import { redis } from "../config/redis.js";
+import { redis, waitForCacheReady } from "../config/redis.js";
 import { cacheKeys } from "../utils/cacheKeys.js";
 import {
   setCache,
@@ -13,6 +13,7 @@ const testCacheInvalidation = async () => {
   try {
 
     await redis.ping();
+await waitForCacheReady();
 
     // 1. Store an old user profile
     await setCache(

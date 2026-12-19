@@ -1,6 +1,6 @@
 
 import assert from "node:assert/strict";
-import { redis } from "../config/redis.js";
+import { redis, waitForCacheReady } from "../config/redis.js";
 import { clearUserProfileCache } from "../services/cacheRecovery.service.js";
 
 const testCacheRecovery = async () => {
@@ -11,6 +11,7 @@ const testCacheRecovery = async () => {
   try {
     // 1. Establish Redis connection
     await redis.ping();
+await waitForCacheReady();
 
     // 2. Create test profile cache entries
     await redis.set(

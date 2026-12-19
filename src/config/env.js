@@ -33,6 +33,11 @@ const envSchema = z.object({
   SMTP_PASS: z.string().min(1),
 
   EMAIL_FROM: z.string().min(1),
+
+  // Amazon S3
+  AWS_PROFILE: z.string().min(1),
+  AWS_REGION: z.string().min(1),
+  AWS_S3_BUCKET: z.string().min(1),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

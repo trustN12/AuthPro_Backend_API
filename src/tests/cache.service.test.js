@@ -7,7 +7,7 @@ import {
   getCacheTTL,
 } from "../services/cache.service.js";
 
-import { redis } from "../config/redis.js";
+import { redis, waitForCacheReady } from "../config/redis.js";
 
 const testCacheService = async () => {
   const cacheKey = "authpro:test:cache-service";
@@ -15,7 +15,8 @@ const testCacheService = async () => {
   try {
 
      // Establish Redis connection
-    await redis.ping();
+     await redis.ping();
+    await waitForCacheReady();
 
     // 1. Store data
     const stored = await setCache(

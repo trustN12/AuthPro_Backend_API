@@ -1,16 +1,36 @@
 
-import { redis } from "../config/redis.js";
+import {
+  redis,
+  isCacheReady,
+  getCacheGeneration,
+} from "../config/redis.js";
 import { cacheKeys } from "../utils/cacheKeys.js";
 
 // Check whether Redis is ready
+// const isRedisReady = () => {
+//   return redis.status === "ready";
+// };
+
 const isRedisReady = () => {
-  return redis.status === "ready";
+  return isCacheReady();
 };
 
-// Store data in Redis
-export const setCache = async (key, value, ttl = 300) => {
+
+// Store data in Redis with generation protection
+export const setCache = async (
+  key,
+  value,
+  ttl = 300,
+  expectedGeneration = getCacheGeneration()
+) => {
   if (!isRedisReady()) {
     console.warn("Cache write skipped: Redis unavailable.");
+    return false;
+  }
+
+  // Prevent outdated requests from writing to Redis
+  if (expectedGeneration !== getCacheGeneration()) {
+    console.warn("Cache write skipped: Connection generation changed.");
     return false;
   }
 
@@ -34,12 +54,17 @@ export const setCache = async (key, value, ttl = 300) => {
   }
 };
 
-// Retrieve data from Redis
+
+
+// Retrieve data from Redis with generation protection
 export const getCache = async (key) => {
   if (!isRedisReady()) {
     console.warn("Cache read skipped: Redis unavailable.");
     return null;
   }
+
+  // Capture the current connection generation
+  const expectedGeneration = getCacheGeneration();
 
   let cachedValue;
 
@@ -47,6 +72,18 @@ export const getCache = async (key) => {
     cachedValue = await redis.get(key);
   } catch (error) {
     console.error("Redis cache read failed:", error.message);
+    return null;
+  }
+
+  // Reject results from an outdated connection
+  if (
+    !isRedisReady() ||
+    expectedGeneration !== getCacheGeneration()
+  ) {
+    console.warn(
+      "Cache read discarded: Connection state changed."
+    );
+
     return null;
   }
 
@@ -72,6 +109,7 @@ export const getCache = async (key) => {
     return null;
   }
 };
+
 
 // Delete one cache entry
 export const deleteCache = async (key) => {

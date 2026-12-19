@@ -1098,3 +1098,21 @@ After all four security tasks are completed, we'll continue with:
 - [ ] Cache error handling and fallback.
 - [ ] Session/cache integration where appropriate.
 - [ ] Redis testing and verification.
+
+
+
+
+## AWS
+
+- npm install @aws-sdk/client-s3 @aws-sdk/s3-request-presigner multer
+
+## Understand each package:
+Package	                                          Purpose
+@aws-sdk/client-s3	                Upload, retrieve and delete S3 objects
+@aws-sdk/s3-request-presigner	      Generate temporary URLs for private images
+multer	                            Receive image files from API requests
+
+
+## Verify installation
+
+- npm list @aws-sdk/client-s3 @aws-sdk/s3-request-presigner multer
