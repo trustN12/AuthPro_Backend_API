@@ -109,12 +109,16 @@ const userSchema = new mongoose.Schema(
       type: String,
       select: false,
     },
+
+    profileImageKey: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,
   },
 );
-
 
 //todo: Ensure pending email addresses are unique
 userSchema.index(
@@ -125,7 +129,7 @@ userSchema.index(
       pendingEmail: { $type: "string" },
     },
     name: "uniq_pending_email",
-  }
+  },
 );
 
 //todo: Create the User Model

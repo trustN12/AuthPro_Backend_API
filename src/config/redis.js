@@ -164,14 +164,22 @@ export const connectRedis = async () => {
 
 
 // Disconnect Redis
-export const disconnectRedis = async () => {
+export async function disconnectRedis() {
   cacheReady = false;
   connectionGeneration++;
 
-  if (redis.status !== "end") {
-    await redis.quit();
-  }
-};
+  await Promise.all([
+    redis.status !== "end"
+      ? redis.quit()
+      : Promise.resolve(),
+
+    rateLimitRedis.status !== "end"
+      ? rateLimitRedis.quit()
+      : Promise.resolve(),
+  ]);
+
+  console.log("Both Redis clients disconnected successfully.");
+}
 
 
 

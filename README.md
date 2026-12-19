@@ -1116,3 +1116,8 @@ multer	                            Receive image files from API requests
 ## Verify installation
 
 - npm list @aws-sdk/client-s3 @aws-sdk/s3-request-presigner multer
+
+
+
+## Image validation package
+- npm install file-type
