@@ -1,11 +1,23 @@
+# Dependencies
 node_modules/
+
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+!.env.test.example
 
+# Operating system files
 .DS_Store
+
+# Build and test output
 coverage/
 logs/
 dist/
+test-reports/
 
+# Private Postman environments
+postman/*.private.json
+
+# Temporary files
 test.txt

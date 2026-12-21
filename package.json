@@ -1,12 +1,13 @@
 {
   "name": "authpro",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Authentication and Identity Management REST API with Redis, Amazon S3 and local AI security analysis",
+  "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run test:smoke",
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "test:smoke": "node --env-file=.env.test --test tests/integration/smoke.test.js"
   },
   "keywords": [],
   "author": "",
